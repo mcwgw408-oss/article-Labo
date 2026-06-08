@@ -116,6 +116,33 @@ label {
   padding: 28px 0;
 }
 
+.hero-actions {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid rgba(188, 154, 126, 0.45);
+  border-radius: 8px;
+  background: rgba(255, 251, 244, 0.72);
+}
+
+.page-tabs button {
+  min-height: 34px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.page-tabs button.active {
+  color: #fffaf4;
+  background: #9b6049;
+}
+
 .eyebrow {
   margin: 0 0 6px;
   color: #9b6049;
@@ -295,6 +322,101 @@ h3 {
   text-align: center;
 }
 
+.checklist-page {
+  display: grid;
+  gap: 16px;
+}
+
+.checklist-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.progress-box {
+  display: grid;
+  justify-items: end;
+  color: #806a5c;
+}
+
+.progress-box strong {
+  color: #49372d;
+  font-size: 1.45rem;
+}
+
+.progress-box span {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.progress-track {
+  grid-column: 1 / -1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ead8c6;
+}
+
+.progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #9b6049;
+  transition: width 180ms ease;
+}
+
+.checklist-summary .actions {
+  grid-column: 1 / -1;
+  justify-content: end;
+}
+
+.checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.checklist-section {
+  display: grid;
+  gap: 12px;
+}
+
+.check-items {
+  display: grid;
+  gap: 10px;
+}
+
+.check-item {
+  grid-template-columns: 22px 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #ead8c6;
+  border-radius: 8px;
+  background: #fffaf3;
+  color: #49372d;
+  font-weight: 700;
+}
+
+.check-item input {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: #9b6049;
+}
+
+.check-item:has(input:checked) {
+  color: #806a5c;
+  background: #fff4e4;
+}
+
+.check-item:has(input:checked) span {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: #c6a38e;
+}
+
 @media (max-width: 1120px) {
   .workspace {
     grid-template-columns: 320px minmax(0, 1fr);
@@ -316,12 +438,22 @@ h3 {
     flex-direction: column;
   }
 
+  .hero-actions {
+    justify-items: stretch;
+  }
+
   .workspace,
   .filters,
   .form-grid,
   .learning-grid,
-  .body-grid {
+  .body-grid,
+  .checklist-summary,
+  .checklist-grid {
     grid-template-columns: 1fr;
+  }
+
+  .page-tabs button {
+    flex: 1;
   }
 
   .article-list {

@@ -10,6 +10,57 @@ const statusOptions = ['ネタ', '下書き', '添削中', '公開済み'];
 const articleTypeOptions = ['体験談', '学び', 'AI実験', '生活改善', '回復記録'];
 const ruleCategories = ['導入', '構成', '表現', 'タイトル', '締め方', 'その他'];
 
+const checklistSections = [
+  {
+    title: '読み始め',
+    items: [
+      'タイトルだけで何についての記事か分かる',
+      '最初の3行で読み手が入りやすい',
+      'この記事で伝えたいことが1つに絞れている',
+    ],
+  },
+  {
+    title: '構成',
+    items: [
+      '導入、本題、まとめの流れが自然',
+      '段落ごとに役割が分かれている',
+      '話が急に飛んでいない',
+      '長すぎる段落を分けた',
+    ],
+  },
+  {
+    title: '言葉',
+    items: [
+      '同じ語尾が続きすぎていない',
+      '難しい言葉をやさしく言い換えた',
+      '主語が分かりにくい文を直した',
+      '一文が長すぎるところを短くした',
+    ],
+  },
+  {
+    title: '伝わり方',
+    items: [
+      '体験、学び、感情のどれを書いているか分かる',
+      '読み手に押しつける表現になっていない',
+      '自分の言葉として自然に読める',
+      '最後に余韻か次の行動がある',
+    ],
+  },
+  {
+    title: '公開前',
+    items: [
+      '誤字脱字を確認した',
+      '公開範囲や個人情報を確認した',
+      'スマホ表示で読みづらくない',
+      '公開後に見る数字や反応を決めた',
+    ],
+  },
+];
+
+const checklistItems = checklistSections.flatMap((section) =>
+  section.items.map((label) => ({ id: `${section.title}-${label}`, section: section.title, label }))
+);
+
 const emptyLearning = {
   worked: '',
   confused: '',
@@ -66,6 +117,7 @@ const initialData = {
     },
   ],
   rules: [],
+  checklistChecks: {},
 };
 
 function formatDate(value) {
@@ -84,6 +136,7 @@ function loadData() {
       ...parsed,
       articles: (parsed.articles ?? []).map(normalizeArticle),
       rules: parsed.rules ?? [],
+      checklistChecks: parsed.checklistChecks ?? {},
     };
   } catch {
     return initialData;
@@ -114,6 +167,7 @@ function buildChatGptPrompt(article) {
 
 function App() {
   const [data, setData] = useState(loadData);
+  const [activePage, setActivePage] = useState('articles');
   const [selectedId, setSelectedId] = useState(data.articles[0]?.id ?? null);
   const [query, setQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState('すべて');
@@ -128,6 +182,8 @@ function App() {
   }, [data]);
 
   const selectedArticle = data.articles.find((article) => article.id === selectedId) ?? data.articles[0] ?? null;
+  const checkedCount = checklistItems.filter((item) => data.checklistChecks[item.id]).length;
+  const checklistProgress = Math.round((checkedCount / checklistItems.length) * 100);
 
   const filteredArticles = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -207,6 +263,29 @@ function App() {
     setNotice(`${label}をコピーしました`);
   }
 
+  function toggleChecklistItem(id) {
+    setData((current) => ({
+      ...current,
+      checklistChecks: {
+        ...(current.checklistChecks ?? {}),
+        [id]: !current.checklistChecks?.[id],
+      },
+    }));
+  }
+
+  function resetChecklist() {
+    setData((current) => ({ ...current, checklistChecks: {} }));
+    setNotice('チェックリストをリセットしました');
+  }
+
+  function copyRemainingChecklist() {
+    const remaining = checklistItems
+      .filter((item) => !data.checklistChecks[item.id])
+      .map((item) => `□ ${item.section}：${item.label}`)
+      .join('\n');
+    copyText(remaining || 'すべて完了しています。', '未完了チェック');
+  }
+
   function saveRule() {
     if (!selectedArticle?.learning.ruleCandidate.trim()) {
       setNotice('追加したい文章ルールを書いてください');
@@ -239,13 +318,68 @@ function App() {
           <h1>記事Labo</h1>
           <p>記事を書きながら、添削前後の変化・公開後の反応・文章ルールを残す場所。</p>
         </div>
-        <button className="primary-button" onClick={createArticle}>新規作成</button>
+        <div className="hero-actions">
+          <nav className="page-tabs" aria-label="ページ切り替え">
+            <button className={activePage === 'articles' ? 'active' : ''} onClick={() => setActivePage('articles')}>記事</button>
+            <button className={activePage === 'checklist' ? 'active' : ''} onClick={() => setActivePage('checklist')}>文章チェックリスト</button>
+          </nav>
+          {activePage === 'articles' && <button className="primary-button" onClick={createArticle}>新規作成</button>}
+        </div>
       </header>
 
       {notice && (
         <button className="toast" onClick={() => setNotice('')}>{notice}</button>
       )}
 
+      {activePage === 'checklist' ? (
+        <section className="checklist-page">
+          <section className="panel checklist-summary">
+            <div>
+              <h2>文章チェックリスト</h2>
+              <p className="muted">公開前や添削前に、文章をひとつずつ整えるためのページです。</p>
+            </div>
+            <div className="progress-box">
+              <strong>{checkedCount}/{checklistItems.length}</strong>
+              <span>{checklistProgress}% 完了</span>
+            </div>
+            <div className="progress-track" aria-label={`進捗 ${checklistProgress}%`}>
+              <span style={{ width: `${checklistProgress}%` }} />
+            </div>
+            <div className="actions">
+              <button onClick={copyRemainingChecklist}>未完了をコピー</button>
+              <button className="danger" onClick={resetChecklist}>リセット</button>
+            </div>
+          </section>
+
+          <section className="checklist-grid">
+            {checklistSections.map((section) => (
+              <article className="panel checklist-section" key={section.title}>
+                <div className="panel-heading">
+                  <h2>{section.title}</h2>
+                  <span>
+                    {section.items.filter((label) => data.checklistChecks[`${section.title}-${label}`]).length}/{section.items.length}
+                  </span>
+                </div>
+                <div className="check-items">
+                  {section.items.map((label) => {
+                    const id = `${section.title}-${label}`;
+                    return (
+                      <label className="check-item" key={id}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(data.checklistChecks[id])}
+                          onChange={() => toggleChecklistItem(id)}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </section>
+        </section>
+      ) : (
       <section className="workspace">
         <aside className="panel article-list">
           <div className="panel-heading">
@@ -469,6 +603,7 @@ function App() {
           </div>
         </aside>
       </section>
+      )}
     </main>
   );
 }
