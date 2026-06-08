@@ -7,6 +7,7 @@ const STORAGE_KEY = 'sakura-article-labo-v1';
 const mediaOptions = ['note', 'X', 'Threads', 'Substack', 'ブログ'];
 const seriesOptions = ['回復期の取扱説明書', 'AIと生活の実験室', 'その他'];
 const statusOptions = ['ネタ', '下書き', '添削中', '公開済み'];
+const articleTypeOptions = ['体験談', '学び', 'AI実験', '生活改善', '回復記録'];
 const ruleCategories = ['導入', '構成', '表現', 'タイトル', '締め方', 'その他'];
 
 const emptyLearning = {
@@ -17,6 +18,21 @@ const emptyLearning = {
   ruleCandidate: '',
 };
 
+const normalizeArticle = (article) => ({
+  ...article,
+  media: article.media ?? 'note',
+  series: article.series ?? '回復期の取扱説明書',
+  status: article.status ?? 'ネタ',
+  articleType: article.articleType ?? '体験談',
+  theme: article.theme ?? '',
+  outline: article.outline ?? '',
+  beforeBody: article.beforeBody ?? article.body ?? '',
+  afterBody: article.afterBody ?? '',
+  postPublishMemo: article.postPublishMemo ?? '',
+  url: article.url ?? '',
+  learning: { ...emptyLearning, ...(article.learning ?? {}) },
+});
+
 const makeArticle = () => {
   const now = new Date().toISOString();
   return {
@@ -24,9 +40,12 @@ const makeArticle = () => {
     title: '',
     media: 'note',
     series: '回復期の取扱説明書',
+    articleType: '体験談',
     theme: '',
     outline: '',
-    body: '',
+    beforeBody: '',
+    afterBody: '',
+    postPublishMemo: '',
     url: '',
     status: 'ネタ',
     createdAt: now,
@@ -42,7 +61,8 @@ const initialData = {
       title: 'はじめての記事メモ',
       theme: '書きながら学びを残す',
       outline: '導入 / 本題 / 次に試すこと',
-      body: 'ここに本文を書きます。',
+      beforeBody: 'ここに添削前の本文を書きます。',
+      afterBody: 'ここに添削後の本文を書きます。',
     },
   ],
   rules: [],
@@ -59,10 +79,37 @@ function formatDate(value) {
 function loadData() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initialData;
+    const parsed = saved ? JSON.parse(saved) : initialData;
+    return {
+      ...parsed,
+      articles: (parsed.articles ?? []).map(normalizeArticle),
+      rules: parsed.rules ?? [],
+    };
   } catch {
     return initialData;
   }
+}
+
+function buildChatGptPrompt(article) {
+  return [
+    'この記事を添削してください。',
+    '',
+    '【お願いしたいこと】',
+    '・読みやすく整えてください',
+    '・伝わりにくい箇所を指摘してください',
+    '・良いところも教えてください',
+    '',
+    `【タイトル】${article.title || '未定'}`,
+    `【記事タイプ】${article.articleType}`,
+    `【掲載先】${article.media}`,
+    `【テーマ】${article.theme || '未設定'}`,
+    '',
+    '【構成メモ】',
+    article.outline || '未記入',
+    '',
+    '【添削前本文】',
+    article.beforeBody || '未記入',
+  ].join('\n');
 }
 
 function App() {
@@ -71,8 +118,10 @@ function App() {
   const [query, setQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState('すべて');
   const [statusFilter, setStatusFilter] = useState('すべて');
+  const [typeFilter, setTypeFilter] = useState('すべて');
   const [ruleCategory, setRuleCategory] = useState('表現');
   const [notice, setNotice] = useState('');
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -83,15 +132,28 @@ function App() {
   const filteredArticles = useMemo(() => {
     const text = query.trim().toLowerCase();
     return data.articles.filter((article) => {
-      const matchesText = !text || [article.title, article.theme, article.body, article.outline]
+      const matchesText = !text || [
+        article.title,
+        article.theme,
+        article.beforeBody,
+        article.afterBody,
+        article.outline,
+        article.postPublishMemo,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(text);
       const matchesMedia = mediaFilter === 'すべて' || article.media === mediaFilter;
       const matchesStatus = statusFilter === 'すべて' || article.status === statusFilter;
-      return matchesText && matchesMedia && matchesStatus;
+      const matchesType = typeFilter === 'すべて' || article.articleType === typeFilter;
+      return matchesText && matchesMedia && matchesStatus && matchesType;
     });
-  }, [data.articles, mediaFilter, query, statusFilter]);
+  }, [data.articles, mediaFilter, query, statusFilter, typeFilter]);
+
+  function selectArticle(id) {
+    setSelectedId(id);
+    setIsEditing(false);
+  }
 
   function updateArticle(field, value) {
     if (!selectedArticle) return;
@@ -126,6 +188,7 @@ function App() {
     article.title = '新しい記事';
     setData((current) => ({ ...current, articles: [article, ...current.articles] }));
     setSelectedId(article.id);
+    setIsEditing(true);
     setNotice('新しい記事を作成しました');
   }
 
@@ -135,6 +198,7 @@ function App() {
     const nextArticles = data.articles.filter((article) => article.id !== id);
     setData((current) => ({ ...current, articles: nextArticles }));
     setSelectedId(nextArticles[0]?.id ?? null);
+    setIsEditing(false);
     setNotice('記事を削除しました');
   }
 
@@ -173,7 +237,7 @@ function App() {
         <div>
           <p className="eyebrow">Sakura Labo</p>
           <h1>記事Labo</h1>
-          <p>記事を書きながら、気づきと文章ルールを静かに育てる場所。</p>
+          <p>記事を書きながら、添削前後の変化・公開後の反応・文章ルールを残す場所。</p>
         </div>
         <button className="primary-button" onClick={createArticle}>新規作成</button>
       </header>
@@ -205,6 +269,10 @@ function App() {
               <option>すべて</option>
               {statusOptions.map((status) => <option key={status}>{status}</option>)}
             </select>
+            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+              <option>すべて</option>
+              {articleTypeOptions.map((type) => <option key={type}>{type}</option>)}
+            </select>
           </div>
 
           <div className="cards">
@@ -212,16 +280,27 @@ function App() {
               <article
                 className={`article-card ${article.id === selectedArticle?.id ? 'active' : ''}`}
                 key={article.id}
-                onClick={() => setSelectedId(article.id)}
+                onClick={() => selectArticle(article.id)}
               >
                 <div>
                   <h3>{article.title || '無題の記事'}</h3>
                   <p>{article.theme || 'テーマ未設定'}</p>
                 </div>
                 <div className="meta-row">
+                  <span>{article.articleType}</span>
                   <span>{article.media}</span>
                   <span>{article.status}</span>
                 </div>
+                <button
+                  className="small-button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedId(article.id);
+                    setIsEditing(true);
+                  }}
+                >
+                  編集
+                </button>
               </article>
             ))}
           </div>
@@ -231,57 +310,89 @@ function App() {
           <section className="editor">
             <section className="panel">
               <div className="panel-heading">
-                <h2>記事編集</h2>
+                <h2>記事{isEditing ? '編集' : '確認'}</h2>
                 <div className="actions">
-                  <button onClick={() => copyText(selectedArticle.body, '本文')}>コピー</button>
-                  <button onClick={() => setNotice('保存しました')}>保存</button>
+                  <button onClick={() => copyText(buildChatGptPrompt(selectedArticle), 'ChatGPT用テキスト')}>ChatGPT用コピー</button>
+                  <button onClick={() => copyText(selectedArticle.afterBody || selectedArticle.beforeBody, '本文')}>本文コピー</button>
+                  <button
+                    className={isEditing ? 'primary-button' : ''}
+                    onClick={() => {
+                      setIsEditing((current) => !current);
+                      setNotice(isEditing ? '保存しました' : '編集できます');
+                    }}
+                  >
+                    {isEditing ? '保存' : '編集'}
+                  </button>
                   <button className="danger" onClick={() => deleteArticle(selectedArticle.id)}>削除</button>
                 </div>
               </div>
 
               <label>
                 タイトル
-                <input value={selectedArticle.title} onChange={(event) => updateArticle('title', event.target.value)} />
+                <input disabled={!isEditing} value={selectedArticle.title} onChange={(event) => updateArticle('title', event.target.value)} />
               </label>
 
               <div className="form-grid">
                 <label>
                   媒体
-                  <select value={selectedArticle.media} onChange={(event) => updateArticle('media', event.target.value)}>
+                  <select disabled={!isEditing} value={selectedArticle.media} onChange={(event) => updateArticle('media', event.target.value)}>
                     {mediaOptions.map((media) => <option key={media}>{media}</option>)}
                   </select>
                 </label>
                 <label>
+                  記事タイプ
+                  <select disabled={!isEditing} value={selectedArticle.articleType} onChange={(event) => updateArticle('articleType', event.target.value)}>
+                    {articleTypeOptions.map((type) => <option key={type}>{type}</option>)}
+                  </select>
+                </label>
+                <label>
                   シリーズ
-                  <select value={selectedArticle.series} onChange={(event) => updateArticle('series', event.target.value)}>
+                  <select disabled={!isEditing} value={selectedArticle.series} onChange={(event) => updateArticle('series', event.target.value)}>
                     {seriesOptions.map((series) => <option key={series}>{series}</option>)}
                   </select>
                 </label>
                 <label>
                   ステータス
-                  <select value={selectedArticle.status} onChange={(event) => updateArticle('status', event.target.value)}>
+                  <select disabled={!isEditing} value={selectedArticle.status} onChange={(event) => updateArticle('status', event.target.value)}>
                     {statusOptions.map((status) => <option key={status}>{status}</option>)}
                   </select>
                 </label>
                 <label>
                   公開URL
-                  <input value={selectedArticle.url} onChange={(event) => updateArticle('url', event.target.value)} />
+                  <input disabled={!isEditing} value={selectedArticle.url} onChange={(event) => updateArticle('url', event.target.value)} />
                 </label>
               </div>
 
               <label>
                 テーマ
-                <input value={selectedArticle.theme} onChange={(event) => updateArticle('theme', event.target.value)} />
+                <input disabled={!isEditing} value={selectedArticle.theme} onChange={(event) => updateArticle('theme', event.target.value)} />
               </label>
 
               <label>
                 構成メモ
-                <textarea rows="4" value={selectedArticle.outline} onChange={(event) => updateArticle('outline', event.target.value)} />
+                <textarea disabled={!isEditing} rows="4" value={selectedArticle.outline} onChange={(event) => updateArticle('outline', event.target.value)} />
               </label>
 
+              <div className="body-grid">
+                <label>
+                  添削前
+                  <textarea disabled={!isEditing} rows="12" value={selectedArticle.beforeBody} onChange={(event) => updateArticle('beforeBody', event.target.value)} />
+                </label>
+                <label>
+                  添削後
+                  <textarea disabled={!isEditing} rows="12" value={selectedArticle.afterBody} onChange={(event) => updateArticle('afterBody', event.target.value)} />
+                </label>
+              </div>
+
               <label>
-                本文
-                <textarea rows="10" value={selectedArticle.body} onChange={(event) => updateArticle('body', event.target.value)} />
+                公開後メモ
+                <textarea
+                  disabled={!isEditing}
+                  rows="5"
+                  value={selectedArticle.postPublishMemo}
+                  onChange={(event) => updateArticle('postPublishMemo', event.target.value)}
+                  placeholder="ビュー、スキ、コメント、反応など"
+                />
               </label>
 
               <p className="date-line">
@@ -341,7 +452,7 @@ function App() {
             <span>{data.rules.length}件</span>
           </div>
           <div className="rules-list">
-            {data.rules.length === 0 && <p className="muted">学びから文章ルールを保存すると、ここに溜まります。</p>}
+            {data.rules.length === 0 && <p className="muted">学びから文章ルールを保存すると、ここに貯まります。</p>}
             {data.rules.map((rule) => (
               <article className="rule-card" key={rule.id}>
                 <div className="meta-row">
