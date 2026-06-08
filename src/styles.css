@@ -371,6 +371,18 @@ h3 {
   justify-content: end;
 }
 
+.checklist-add {
+  display: grid;
+  gap: 12px;
+}
+
+.checklist-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.45fr) minmax(220px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
 .checklist-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -388,8 +400,7 @@ h3 {
 }
 
 .check-item {
-  grid-template-columns: 22px 1fr;
-  align-items: start;
+  display: grid;
   gap: 10px;
   padding: 10px;
   border: 1px solid #ead8c6;
@@ -399,7 +410,15 @@ h3 {
   font-weight: 700;
 }
 
-.check-item input {
+.check-label {
+  grid-template-columns: 22px 1fr;
+  align-items: start;
+  gap: 10px;
+  color: inherit;
+  font-size: 0.95rem;
+}
+
+.check-label input {
   width: 18px;
   height: 18px;
   margin-top: 3px;
@@ -411,10 +430,22 @@ h3 {
   background: #fff4e4;
 }
 
-.check-item:has(input:checked) span {
+.check-item:has(.check-label input:checked) .check-label span {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
   text-decoration-color: #c6a38e;
+}
+
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: end;
+}
+
+.check-edit {
+  display: grid;
+  gap: 10px;
 }
 
 @media (max-width: 1120px) {
@@ -448,6 +479,7 @@ h3 {
   .learning-grid,
   .body-grid,
   .checklist-summary,
+  .checklist-form,
   .checklist-grid {
     grid-template-columns: 1fr;
   }

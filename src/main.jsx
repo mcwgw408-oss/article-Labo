@@ -10,7 +10,7 @@ const statusOptions = ['ネタ', '下書き', '添削中', '公開済み'];
 const articleTypeOptions = ['体験談', '学び', 'AI実験', '生活改善', '回復記録'];
 const ruleCategories = ['導入', '構成', '表現', 'タイトル', '締め方', 'その他'];
 
-const checklistSections = [
+const defaultChecklistSections = [
   {
     title: '読み始め',
     items: [
@@ -57,7 +57,7 @@ const checklistSections = [
   },
 ];
 
-const checklistItems = checklistSections.flatMap((section) =>
+const defaultChecklistItems = defaultChecklistSections.flatMap((section) =>
   section.items.map((label) => ({ id: `${section.title}-${label}`, section: section.title, label }))
 );
 
@@ -117,6 +117,7 @@ const initialData = {
     },
   ],
   rules: [],
+  checklistItems: defaultChecklistItems,
   checklistChecks: {},
 };
 
@@ -136,6 +137,7 @@ function loadData() {
       ...parsed,
       articles: (parsed.articles ?? []).map(normalizeArticle),
       rules: parsed.rules ?? [],
+      checklistItems: parsed.checklistItems ?? defaultChecklistItems,
       checklistChecks: parsed.checklistChecks ?? {},
     };
   } catch {
@@ -176,14 +178,27 @@ function App() {
   const [ruleCategory, setRuleCategory] = useState('表現');
   const [notice, setNotice] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [newChecklistSection, setNewChecklistSection] = useState('読み始め');
+  const [newChecklistLabel, setNewChecklistLabel] = useState('');
+  const [editingChecklistId, setEditingChecklistId] = useState(null);
+  const [editingChecklistSection, setEditingChecklistSection] = useState('');
+  const [editingChecklistLabel, setEditingChecklistLabel] = useState('');
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }, [data]);
 
   const selectedArticle = data.articles.find((article) => article.id === selectedId) ?? data.articles[0] ?? null;
+  const checklistItems = data.checklistItems ?? defaultChecklistItems;
+  const checklistSectionNames = [...new Set([...defaultChecklistSections.map((section) => section.title), ...checklistItems.map((item) => item.section)])];
+  const checklistSections = checklistSectionNames
+    .map((section) => ({
+      title: section,
+      items: checklistItems.filter((item) => item.section === section),
+    }))
+    .filter((section) => section.items.length > 0 || section.title === newChecklistSection);
   const checkedCount = checklistItems.filter((item) => data.checklistChecks[item.id]).length;
-  const checklistProgress = Math.round((checkedCount / checklistItems.length) * 100);
+  const checklistProgress = checklistItems.length > 0 ? Math.round((checkedCount / checklistItems.length) * 100) : 0;
 
   const filteredArticles = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -273,6 +288,78 @@ function App() {
     }));
   }
 
+  function addChecklistItem() {
+    const label = newChecklistLabel.trim();
+    const section = newChecklistSection.trim() || 'その他';
+    if (!label) {
+      setNotice('追加したいチェック項目を書いてください');
+      return;
+    }
+
+    const item = {
+      id: crypto.randomUUID(),
+      section,
+      label,
+    };
+    setData((current) => ({
+      ...current,
+      checklistItems: [...(current.checklistItems ?? defaultChecklistItems), item],
+    }));
+    setNewChecklistLabel('');
+    setNewChecklistSection(section);
+    setNotice('チェック項目を追加しました');
+  }
+
+  function startEditChecklistItem(item) {
+    setEditingChecklistId(item.id);
+    setEditingChecklistSection(item.section);
+    setEditingChecklistLabel(item.label);
+  }
+
+  function saveChecklistItem() {
+    const label = editingChecklistLabel.trim();
+    const section = editingChecklistSection.trim() || 'その他';
+    if (!editingChecklistId || !label) {
+      setNotice('チェック項目の内容を書いてください');
+      return;
+    }
+
+    setData((current) => ({
+      ...current,
+      checklistItems: (current.checklistItems ?? defaultChecklistItems).map((item) =>
+        item.id === editingChecklistId ? { ...item, section, label } : item
+      ),
+    }));
+    setEditingChecklistId(null);
+    setEditingChecklistLabel('');
+    setEditingChecklistSection('');
+    setNotice('チェック項目を更新しました');
+  }
+
+  function cancelEditChecklistItem() {
+    setEditingChecklistId(null);
+    setEditingChecklistLabel('');
+    setEditingChecklistSection('');
+  }
+
+  function deleteChecklistItem(id) {
+    const target = checklistItems.find((item) => item.id === id);
+    if (!target || !confirm(`「${target.label}」を削除しますか？`)) return;
+    setData((current) => {
+      const nextChecks = { ...(current.checklistChecks ?? {}) };
+      delete nextChecks[id];
+      return {
+        ...current,
+        checklistItems: (current.checklistItems ?? defaultChecklistItems).filter((item) => item.id !== id),
+        checklistChecks: nextChecks,
+      };
+    });
+    if (editingChecklistId === id) {
+      cancelEditChecklistItem();
+    }
+    setNotice('チェック項目を削除しました');
+  }
+
   function resetChecklist() {
     setData((current) => ({ ...current, checklistChecks: {} }));
     setNotice('チェックリストをリセットしました');
@@ -351,27 +438,82 @@ function App() {
             </div>
           </section>
 
+          <section className="panel checklist-add">
+            <div className="panel-heading">
+              <h2>チェック項目を追加</h2>
+            </div>
+            <div className="checklist-form">
+              <label>
+                分類
+                <input
+                  list="checklist-sections"
+                  value={newChecklistSection}
+                  onChange={(event) => setNewChecklistSection(event.target.value)}
+                />
+              </label>
+              <label>
+                項目
+                <input
+                  value={newChecklistLabel}
+                  onChange={(event) => setNewChecklistLabel(event.target.value)}
+                  placeholder="例：最後の一文が急に終わっていない"
+                />
+              </label>
+              <button className="primary-button" onClick={addChecklistItem}>追加</button>
+            </div>
+            <datalist id="checklist-sections">
+              {checklistSectionNames.map((section) => <option key={section} value={section} />)}
+            </datalist>
+          </section>
+
           <section className="checklist-grid">
             {checklistSections.map((section) => (
               <article className="panel checklist-section" key={section.title}>
                 <div className="panel-heading">
                   <h2>{section.title}</h2>
                   <span>
-                    {section.items.filter((label) => data.checklistChecks[`${section.title}-${label}`]).length}/{section.items.length}
+                    {section.items.filter((item) => data.checklistChecks[item.id]).length}/{section.items.length}
                   </span>
                 </div>
                 <div className="check-items">
-                  {section.items.map((label) => {
-                    const id = `${section.title}-${label}`;
+                  {section.items.map((item) => {
+                    const isEditingChecklistItem = editingChecklistId === item.id;
                     return (
-                      <label className="check-item" key={id}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(data.checklistChecks[id])}
-                          onChange={() => toggleChecklistItem(id)}
-                        />
-                        <span>{label}</span>
-                      </label>
+                      <div className="check-item" key={item.id}>
+                        {isEditingChecklistItem ? (
+                          <div className="check-edit">
+                            <input
+                              value={editingChecklistSection}
+                              onChange={(event) => setEditingChecklistSection(event.target.value)}
+                              aria-label="分類"
+                            />
+                            <input
+                              value={editingChecklistLabel}
+                              onChange={(event) => setEditingChecklistLabel(event.target.value)}
+                              aria-label="項目"
+                            />
+                            <div className="actions">
+                              <button className="primary-button" onClick={saveChecklistItem}>保存</button>
+                              <button onClick={cancelEditChecklistItem}>キャンセル</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <label className="check-label">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(data.checklistChecks[item.id])}
+                                onChange={() => toggleChecklistItem(item.id)}
+                              />
+                              <span>{item.label}</span>
+                            </label>
+                            <div className="check-actions">
+                              <button className="small-button" onClick={() => startEditChecklistItem(item)}>編集</button>
+                              <button className="small-button danger" onClick={() => deleteChecklistItem(item.id)}>削除</button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
