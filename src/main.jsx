@@ -360,9 +360,9 @@ function App() {
     setNotice('チェック項目を削除しました');
   }
 
-  function resetChecklist() {
+  function clearChecklistChecks() {
     setData((current) => ({ ...current, checklistChecks: {} }));
-    setNotice('チェックリストをリセットしました');
+    setNotice('すべてのチェックを外しました');
   }
 
   function copyRemainingChecklist() {
@@ -434,7 +434,7 @@ function App() {
             </div>
             <div className="actions">
               <button onClick={copyRemainingChecklist}>未完了をコピー</button>
-              <button className="danger" onClick={resetChecklist}>リセット</button>
+              <button className="danger" disabled={checkedCount === 0} onClick={clearChecklistChecks}>すべて外す</button>
             </div>
           </section>
 
