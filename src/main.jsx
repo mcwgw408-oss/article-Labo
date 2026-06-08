@@ -445,11 +445,12 @@ function App() {
             <div className="checklist-form">
               <label>
                 分類
-                <input
-                  list="checklist-sections"
+                <select
                   value={newChecklistSection}
                   onChange={(event) => setNewChecklistSection(event.target.value)}
-                />
+                >
+                  {checklistSectionNames.map((section) => <option key={section}>{section}</option>)}
+                </select>
               </label>
               <label>
                 項目
@@ -461,9 +462,6 @@ function App() {
               </label>
               <button className="primary-button" onClick={addChecklistItem}>追加</button>
             </div>
-            <datalist id="checklist-sections">
-              {checklistSectionNames.map((section) => <option key={section} value={section} />)}
-            </datalist>
           </section>
 
           <section className="checklist-grid">
@@ -482,11 +480,13 @@ function App() {
                       <div className="check-item" key={item.id}>
                         {isEditingChecklistItem ? (
                           <div className="check-edit">
-                            <input
+                            <select
                               value={editingChecklistSection}
                               onChange={(event) => setEditingChecklistSection(event.target.value)}
                               aria-label="分類"
-                            />
+                            >
+                              {checklistSectionNames.map((section) => <option key={section}>{section}</option>)}
+                            </select>
                             <input
                               value={editingChecklistLabel}
                               onChange={(event) => setEditingChecklistLabel(event.target.value)}
