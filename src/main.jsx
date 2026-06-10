@@ -76,6 +76,11 @@ const normalizeArticle = (article) => ({
   status: article.status ?? 'ネタ',
   articleType: article.articleType ?? '体験談',
   theme: article.theme ?? '',
+  aim: article.aim ?? '',
+  heading: article.heading ?? '',
+  intro: article.intro ?? '',
+  cta: article.cta ?? '',
+  nextArticleIdeas: article.nextArticleIdeas ?? '',
   outline: article.outline ?? '',
   beforeBody: article.beforeBody ?? article.body ?? '',
   afterBody: article.afterBody ?? '',
@@ -93,6 +98,11 @@ const makeArticle = () => {
     series: '回復期の取扱説明書',
     articleType: '体験談',
     theme: '',
+    aim: '',
+    heading: '',
+    intro: '',
+    cta: '',
+    nextArticleIdeas: '',
     outline: '',
     beforeBody: '',
     afterBody: '',
@@ -158,6 +168,17 @@ function buildChatGptPrompt(article) {
     `【記事タイプ】${article.articleType}`,
     `【掲載先】${article.media}`,
     `【テーマ】${article.theme || '未設定'}`,
+    `【この記事の狙い】${article.aim || '未設定'}`,
+    `【見出し】${article.heading || '未設定'}`,
+    '',
+    '【導入】',
+    article.intro || '未記入',
+    '',
+    '【CTA】',
+    article.cta || '未記入',
+    '',
+    '【次回の記事候補】',
+    article.nextArticleIdeas || '未記入',
     '',
     '【構成メモ】',
     article.outline || '未記入',
@@ -209,6 +230,11 @@ function App() {
         article.beforeBody,
         article.afterBody,
         article.outline,
+        article.aim,
+        article.heading,
+        article.intro,
+        article.cta,
+        article.nextArticleIdeas,
         article.postPublishMemo,
       ]
         .join(' ')
@@ -643,6 +669,29 @@ function App() {
                 テーマ
                 <input disabled={!isEditing} value={selectedArticle.theme} onChange={(event) => updateArticle('theme', event.target.value)} />
               </label>
+
+              <div className="article-planning-grid">
+                <label>
+                  この記事の狙い
+                  <textarea disabled={!isEditing} rows="5" value={selectedArticle.aim} onChange={(event) => updateArticle('aim', event.target.value)} />
+                </label>
+                <label>
+                  見出し
+                  <textarea disabled={!isEditing} rows="5" value={selectedArticle.heading} onChange={(event) => updateArticle('heading', event.target.value)} />
+                </label>
+                <label>
+                  導入
+                  <textarea disabled={!isEditing} rows="6" value={selectedArticle.intro} onChange={(event) => updateArticle('intro', event.target.value)} />
+                </label>
+                <label>
+                  CTA
+                  <textarea disabled={!isEditing} rows="5" value={selectedArticle.cta} onChange={(event) => updateArticle('cta', event.target.value)} />
+                </label>
+                <label className="wide-field">
+                  次回の記事候補
+                  <textarea disabled={!isEditing} rows="5" value={selectedArticle.nextArticleIdeas} onChange={(event) => updateArticle('nextArticleIdeas', event.target.value)} />
+                </label>
+              </div>
 
               <label className="outline-field">
                 構成メモ

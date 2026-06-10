@@ -218,6 +218,7 @@ h3 {
 
 .filters,
 .form-grid,
+.article-planning-grid,
 .learning-grid,
 .body-grid {
   display: grid;
@@ -227,6 +228,14 @@ h3 {
 
 .filters {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.article-planning-grid textarea {
+  min-height: 150px;
+}
+
+.wide-field {
+  grid-column: 1 / -1;
 }
 
 .learning-grid-large {
@@ -494,6 +503,7 @@ h3 {
   .workspace,
   .filters,
   .form-grid,
+  .article-planning-grid,
   .learning-grid,
   .body-grid,
   .checklist-summary,
