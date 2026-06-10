@@ -644,9 +644,9 @@ function App() {
                 <input disabled={!isEditing} value={selectedArticle.theme} onChange={(event) => updateArticle('theme', event.target.value)} />
               </label>
 
-              <label>
+              <label className="outline-field">
                 構成メモ
-                <textarea disabled={!isEditing} rows="4" value={selectedArticle.outline} onChange={(event) => updateArticle('outline', event.target.value)} />
+                <textarea disabled={!isEditing} rows="12" value={selectedArticle.outline} onChange={(event) => updateArticle('outline', event.target.value)} />
               </label>
 
               <div className="body-grid">
@@ -682,22 +682,22 @@ function App() {
                 <button onClick={() => copyText(Object.values(selectedArticle.learning).join('\n'), '学び')}>コピー</button>
               </div>
 
-              <div className="learning-grid">
+              <div className="learning-grid learning-grid-large">
                 <label>
                   今回うまくいったこと
-                  <textarea value={selectedArticle.learning.worked} onChange={(event) => updateLearning('worked', event.target.value)} />
+                  <textarea rows="12" value={selectedArticle.learning.worked} onChange={(event) => updateLearning('worked', event.target.value)} />
                 </label>
                 <label>
                   迷ったこと
-                  <textarea value={selectedArticle.learning.confused} onChange={(event) => updateLearning('confused', event.target.value)} />
+                  <textarea rows="12" value={selectedArticle.learning.confused} onChange={(event) => updateLearning('confused', event.target.value)} />
                 </label>
                 <label>
                   添削で気づいたこと
-                  <textarea value={selectedArticle.learning.edits} onChange={(event) => updateLearning('edits', event.target.value)} />
+                  <textarea rows="12" value={selectedArticle.learning.edits} onChange={(event) => updateLearning('edits', event.target.value)} />
                 </label>
                 <label>
                   次回試したいこと
-                  <textarea value={selectedArticle.learning.nextTry} onChange={(event) => updateLearning('nextTry', event.target.value)} />
+                  <textarea rows="12" value={selectedArticle.learning.nextTry} onChange={(event) => updateLearning('nextTry', event.target.value)} />
                 </label>
               </div>
 

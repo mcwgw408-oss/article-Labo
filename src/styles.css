@@ -93,6 +93,10 @@ textarea {
   resize: vertical;
 }
 
+.outline-field textarea {
+  min-height: 340px;
+}
+
 label {
   display: grid;
   gap: 7px;
@@ -223,6 +227,20 @@ h3 {
 
 .filters {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.learning-grid-large {
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.learning-grid-large label,
+.outline-field {
+  font-size: 1rem;
+}
+
+.learning-grid-large textarea {
+  min-height: 340px;
 }
 
 .cards,
