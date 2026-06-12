@@ -155,14 +155,25 @@ function loadData() {
   }
 }
 
-function buildChatGptPrompt(article) {
-  return [
+function buildChatGptPrompt(article, rules = []) {
+  const lines = [
     'この記事を添削してください。',
     '',
     '【お願いしたいこと】',
     '・読みやすく整えてください',
     '・伝わりにくい箇所を指摘してください',
     '・良いところも教えてください',
+  ];
+
+  if (rules.length > 0) {
+    lines.push(
+      '',
+      '【私の文章ルール（これに沿って添削してください）】',
+      ...rules.map((rule) => `・[${rule.category}] ${rule.body}`)
+    );
+  }
+
+  lines.push(
     '',
     `【タイトル】${article.title || '未定'}`,
     `【記事タイプ】${article.articleType}`,
@@ -184,8 +195,10 @@ function buildChatGptPrompt(article) {
     article.outline || '未記入',
     '',
     '【添削前本文】',
-    article.beforeBody || '未記入',
-  ].join('\n');
+    article.beforeBody || '未記入'
+  );
+
+  return lines.join('\n');
 }
 
 function App() {
@@ -221,31 +234,45 @@ function App() {
   const checkedCount = checklistItems.filter((item) => data.checklistChecks[item.id]).length;
   const checklistProgress = checklistItems.length > 0 ? Math.round((checkedCount / checklistItems.length) * 100) : 0;
 
+  const statusOrder = { 添削中: 0, 下書き: 1, ネタ: 2, 公開済み: 3 };
+
   const filteredArticles = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return data.articles.filter((article) => {
-      const matchesText = !text || [
-        article.title,
-        article.theme,
-        article.beforeBody,
-        article.afterBody,
-        article.outline,
-        article.aim,
-        article.heading,
-        article.intro,
-        article.cta,
-        article.nextArticleIdeas,
-        article.postPublishMemo,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(text);
-      const matchesMedia = mediaFilter === 'すべて' || article.media === mediaFilter;
-      const matchesStatus = statusFilter === 'すべて' || article.status === statusFilter;
-      const matchesType = typeFilter === 'すべて' || article.articleType === typeFilter;
-      return matchesText && matchesMedia && matchesStatus && matchesType;
-    });
+    return data.articles
+      .filter((article) => {
+        const matchesText = !text || [
+          article.title,
+          article.theme,
+          article.beforeBody,
+          article.afterBody,
+          article.outline,
+          article.aim,
+          article.heading,
+          article.intro,
+          article.cta,
+          article.nextArticleIdeas,
+          article.postPublishMemo,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(text);
+        const matchesMedia = mediaFilter === 'すべて' || article.media === mediaFilter;
+        const matchesStatus = statusFilter === 'すべて' || article.status === statusFilter;
+        const matchesType = typeFilter === 'すべて' || article.articleType === typeFilter;
+        return matchesText && matchesMedia && matchesStatus && matchesType;
+      })
+      .sort((a, b) => {
+        const orderA = statusOrder[a.status] ?? 9;
+        const orderB = statusOrder[b.status] ?? 9;
+        if (orderA !== orderB) return orderA - orderB;
+        return new Date(b.updatedAt) - new Date(a.updatedAt);
+      });
   }, [data.articles, mediaFilter, query, statusFilter, typeFilter]);
+
+  function daysSinceUpdate(article) {
+    const diff = Date.now() - new Date(article.updatedAt).getTime();
+    return Math.floor(diff / (1000 * 60 * 60 * 24));
+  }
 
   function selectArticle(id) {
     setSelectedId(id);
@@ -423,6 +450,55 @@ function App() {
     setNotice('文章ルールを削除しました');
   }
 
+  function exportBackup() {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `article-labo-backup-${stamp}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice('バックアップを保存しました');
+  }
+
+  function importBackup(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!Array.isArray(parsed.articles)) {
+          setNotice('バックアップファイルの形式が違うようです');
+          return;
+        }
+        const articleCount = parsed.articles.length;
+        const ruleCount = (parsed.rules ?? []).length;
+        const ok = confirm(
+          `バックアップを読み込みます。\n記事 ${articleCount}件 / 文章ルール ${ruleCount}件\n\n今のデータはこの内容に置き換わります。よろしいですか？`
+        );
+        if (!ok) return;
+
+        const restored = {
+          articles: parsed.articles.map(normalizeArticle),
+          rules: parsed.rules ?? [],
+          checklistItems: parsed.checklistItems ?? defaultChecklistItems,
+          checklistChecks: parsed.checklistChecks ?? {},
+        };
+        setData(restored);
+        setSelectedId(restored.articles[0]?.id ?? null);
+        setIsEditing(false);
+        setNotice('バックアップを読み込みました');
+      } catch {
+        setNotice('バックアップファイルを読み込めませんでした');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   return (
     <main className="app-shell">
       <header className="hero">
@@ -436,6 +512,13 @@ function App() {
             <button className={activePage === 'articles' ? 'active' : ''} onClick={() => setActivePage('articles')}>記事</button>
             <button className={activePage === 'checklist' ? 'active' : ''} onClick={() => setActivePage('checklist')}>文章チェックリスト</button>
           </nav>
+          <div className="backup-actions">
+            <button onClick={exportBackup}>バックアップ保存</button>
+            <label className="import-label">
+              読み込み
+              <input type="file" accept="application/json,.json" onChange={importBackup} hidden />
+            </label>
+          </div>
           {activePage === 'articles' && <button className="primary-button" onClick={createArticle}>新規作成</button>}
         </div>
       </header>
@@ -592,6 +675,9 @@ function App() {
                   <span>{article.articleType}</span>
                   <span>{article.media}</span>
                   <span>{article.status}</span>
+                  {article.status !== '公開済み' && daysSinceUpdate(article) >= 7 && (
+                    <span className="stale-badge">{daysSinceUpdate(article)}日前から</span>
+                  )}
                 </div>
                 <button
                   className="small-button"
@@ -614,7 +700,7 @@ function App() {
               <div className="panel-heading">
                 <h2>記事{isEditing ? '編集' : '確認'}</h2>
                 <div className="actions">
-                  <button onClick={() => copyText(buildChatGptPrompt(selectedArticle), 'ChatGPT用テキスト')}>ChatGPT用コピー</button>
+                  <button onClick={() => copyText(buildChatGptPrompt(selectedArticle, data.rules), 'ChatGPT用テキスト')}>ChatGPT用コピー</button>
                   <button onClick={() => copyText(selectedArticle.afterBody || selectedArticle.beforeBody, '本文')}>本文コピー</button>
                   <button
                     className={isEditing ? 'primary-button' : ''}
