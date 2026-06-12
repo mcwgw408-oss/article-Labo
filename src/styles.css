@@ -126,6 +126,29 @@ label {
   gap: 12px;
 }
 
+.backup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.import-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  border: 1px solid #d5bda7;
+  border-radius: 8px;
+  padding: 0 14px;
+  color: #49372d;
+  background: #fff9f0;
+  cursor: pointer;
+}
+
+.import-label:hover {
+  border-color: #ad7d63;
+  background: #fff3df;
+}
+
 .page-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -205,6 +228,14 @@ h3 {
   color: #806a5c;
   font-size: 0.82rem;
   font-weight: 700;
+}
+
+.meta-row .stale-badge {
+  color: #9b6049;
+  border: 1px solid rgba(155, 96, 73, 0.4);
+  border-radius: 6px;
+  padding: 1px 6px;
+  background: rgba(255, 243, 223, 0.8);
 }
 
 .article-list {
@@ -498,6 +529,11 @@ h3 {
 
   .hero-actions {
     justify-items: stretch;
+  }
+
+  .backup-actions button,
+  .backup-actions .import-label {
+    flex: 1;
   }
 
   .workspace,
